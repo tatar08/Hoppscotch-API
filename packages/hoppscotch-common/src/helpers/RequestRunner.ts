@@ -60,6 +60,7 @@ import {
   getTemporaryVariables,
   setTemporaryVariables,
 } from "./runner/temp_envs"
+import { datasetRowToEnvironment, IterationContext } from "./runner/dataset"
 import { HoppRESTResponse } from "./types/HoppRESTResponse"
 import { HoppTestData, HoppTestResult } from "./types/HoppTestResult"
 import { getEffectiveRESTRequest } from "./utils/EffectiveURL"
@@ -203,8 +204,10 @@ export const combineEnvVariables = (variables: {
   }
   requestVariables: Environment["variables"]
   collectionVariables: Environment["variables"]
+  iterationVariables?: Environment["variables"]
 }) => [
   ...variables.requestVariables,
+  ...(variables.iterationVariables ?? []),
   ...variables.collectionVariables,
   ...(variables.environments.temp ?? []),
   ...variables.environments.selected,
@@ -381,7 +384,8 @@ const delegatePreRequestScriptRunner = (
     temp: Environment["variables"]
   },
   cookies: Cookie[] | null,
-  inheritedPreRequestScripts: string[] = []
+  inheritedPreRequestScripts: string[] = [],
+  iterationContext?: IterationContext
 ): Promise<E.Either<string, SandboxPreRequestResult>> => {
   const { preRequestScript } = request
   const experimentalScriptingSandbox = EXPERIMENTAL_SCRIPTING_SANDBOX.value
@@ -418,6 +422,7 @@ const delegatePreRequestScriptRunner = (
     cookies,
     experimentalScriptingSandbox: true,
     hoppFetchHook,
+    iterationContext,
   })
 }
 
@@ -426,7 +431,8 @@ const runPostRequestScript = (
   request: HoppRESTRequest,
   response: HoppRESTResponse,
   cookies: Cookie[] | null,
-  inheritedTestScripts: string[] = []
+  inheritedTestScripts: string[] = [],
+  iterationContext?: IterationContext
 ): Promise<E.Either<string, SandboxTestResult>> => {
   const { testScript } = request
   const experimentalScriptingSandbox = EXPERIMENTAL_SCRIPTING_SANDBOX.value
@@ -467,6 +473,7 @@ const runPostRequestScript = (
     cookies,
     experimentalScriptingSandbox: true,
     hoppFetchHook,
+    iterationContext,
   })
 }
 
@@ -869,7 +876,8 @@ export async function runTestRunnerRequest(
   inheritedVariables: HoppCollectionVariable[] = [],
   initialEnvironmentState: InitialEnvironmentState,
   inheritedPreRequestScripts: string[] = [],
-  inheritedTestScripts: string[] = []
+  inheritedTestScripts: string[] = [],
+  iterationContext?: IterationContext
 ): Promise<
   | E.Left<"script_fail">
   | E.Right<{
@@ -899,7 +907,8 @@ export async function runTestRunnerRequest(
     request,
     initialEnvs,
     cookieJarEntries,
-    inheritedPreRequestScripts
+    inheritedPreRequestScripts,
+    iterationContext
   ).then(async (preRequestScriptResult) => {
     if (E.isLeft(preRequestScriptResult)) {
       console.error("[Pre-Request Script Error]", preRequestScriptResult.left)
@@ -935,6 +944,7 @@ export async function runTestRunnerRequest(
           },
           requestVariables: finalRequestVariables,
           collectionVariables: inheritedVariables,
+          iterationVariables: datasetRowToEnvironment(iterationContext?.data),
         })
       ),
     })
@@ -959,7 +969,8 @@ export async function runTestRunnerRequest(
               responseTime: res.meta.responseDuration,
             },
             preRequestScriptResult.right.updatedCookies ?? null,
-            inheritedTestScripts
+            inheritedTestScripts,
+            iterationContext
           )
 
           if (E.isRight(postRequestScriptResult)) {

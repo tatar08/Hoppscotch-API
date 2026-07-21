@@ -3,6 +3,7 @@ import * as E from "fp-ts/Either"
 import { cloneDeep } from "lodash"
 import {
   HoppFetchHook,
+  IterationContext,
   RunPreRequestScriptOptions,
   SandboxPreRequestResult,
   TestResult,
@@ -16,7 +17,7 @@ import Worker from "./worker?worker&inline"
 
 const runPreRequestScriptWithWebWorker = (
   preRequestScript: string,
-  envs: TestResult["envs"]
+  envs: TestResult["envs"],
 ): Promise<E.Either<string, SandboxPreRequestResult>> => {
   return new Promise((resolve) => {
     const worker = new Worker()
@@ -46,7 +47,8 @@ const executePreRequestOnCage = async (
   envs: TestResult["envs"],
   request: HoppRESTRequest,
   cookies: Cookie[] | null,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): Promise<E.Either<string, SandboxPreRequestResult> | "retry"> => {
   const consoleEntries: ConsoleEntry[] = []
   let finalEnvs = envs
@@ -70,13 +72,14 @@ const executePreRequestOnCage = async (
         envs: cloneDeep(envs),
         request: cloneDeep(request),
         cookies: cookies ? cloneDeep(cookies) : null,
+        iterationContext: cloneDeep(iterationContext),
         handleSandboxResults: ({ envs, request, cookies }) => {
           finalEnvs = envs
           finalRequest = request
           finalCookies = cookies
         },
       },
-      captureHook
+      captureHook,
     ),
   ])
 
@@ -134,7 +137,8 @@ const runPreRequestScriptWithFaradayCage = async (
   envs: TestResult["envs"],
   request: HoppRESTRequest,
   cookies: Cookie[] | null,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): Promise<E.Either<string, SandboxPreRequestResult>> => {
   try {
     const cage = await acquireCage()
@@ -145,7 +149,8 @@ const runPreRequestScriptWithFaradayCage = async (
       envs,
       request,
       cookies,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
 
     if (firstAttempt !== "retry") {
@@ -160,13 +165,14 @@ const runPreRequestScriptWithFaradayCage = async (
       envs,
       request,
       cookies,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
 
     if (retryResult === "retry") {
       // Two consecutive bootstrap failures — don't loop, report the error
       return E.left(
-        "Script execution failed: sandbox initialization error (persistent)"
+        "Script execution failed: sandbox initialization error (persistent)",
       )
     }
 
@@ -180,22 +186,24 @@ const runPreRequestScriptWithFaradayCage = async (
 
 export const runPreRequestScript = (
   preRequestScript: string,
-  options: RunPreRequestScriptOptions
+  options: RunPreRequestScriptOptions,
 ): Promise<E.Either<string, SandboxPreRequestResult>> => {
   const { envs, experimentalScriptingSandbox = true } = options
 
   if (experimentalScriptingSandbox) {
-    const { request, cookies, hoppFetchHook } = options as Extract<
-      RunPreRequestScriptOptions,
-      { experimentalScriptingSandbox: true }
-    >
+    const { request, cookies, hoppFetchHook, iterationContext } =
+      options as Extract<
+        RunPreRequestScriptOptions,
+        { experimentalScriptingSandbox: true }
+      >
 
     return runPreRequestScriptWithFaradayCage(
       preRequestScript,
       envs,
       request,
       cookies,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
   }
 

@@ -1,4 +1,4 @@
-import { TestResponse } from "@hoppscotch/js-sandbox";
+import { IterationContext, TestResponse } from "@hoppscotch/js-sandbox";
 import { Method } from "axios";
 import { ExpectResult } from "../types/response";
 import { HoppEnvs } from "../types/request";
@@ -47,6 +47,7 @@ export interface TestScriptParams {
   envs: HoppEnvs;
   legacySandbox: boolean;
   inheritedTestScripts?: string[];
+  iterationContext?: IterationContext;
 }
 
 /**

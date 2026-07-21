@@ -14,6 +14,11 @@ import {
   runTestRunnerRequest,
 } from "~/helpers/RequestRunner"
 import {
+  getDatasetRow,
+  getRuntimeDataset,
+  IterationContext,
+} from "~/helpers/runner/dataset"
+import {
   HoppTestRunnerDocument,
   TestRunnerConfig,
 } from "~/helpers/rest/document"
@@ -73,18 +78,58 @@ export class TestRunnerService extends Service {
       testScript: collection.testScript ?? "",
     }
 
-    this.runTestCollection(
-      tab,
-      collection,
-      options,
-      [],
-      undefined,
-      undefined,
-      [],
-      undefined,
-      ancestorPreRequestScripts,
-      ancestorTestScripts
-    )
+    const dataset = getRuntimeDataset(options.dataset?.id)
+    const iterationCount = Math.max(1, Math.floor(options.iterations || 1))
+    const groupResults = iterationCount > 1 || Boolean(dataset)
+
+    const execution = async () => {
+      for (let index = 0; index < iterationCount; index++) {
+        if (options.stopRef.value) throw new Error("Test execution stopped")
+
+        const row = getDatasetRow(
+          dataset,
+          index,
+          options.datasetPolicy ?? "stop"
+        )
+        if (dataset && !row) break
+
+        const iterationContext: IterationContext = {
+          index,
+          count: iterationCount,
+          data: row ?? {},
+        }
+        const parentPath = groupResults ? [index] : []
+
+        if (groupResults) {
+          this.addFolderToPath(
+            tab.value.document.resultCollection!,
+            parentPath,
+            {
+              ...cloneDeep(collection),
+              name: `Iteration ${index + 1}`,
+              folders: [],
+              requests: [],
+            }
+          )
+        }
+
+        await this.runTestCollection(
+          tab,
+          collection,
+          options,
+          parentPath,
+          undefined,
+          undefined,
+          [],
+          undefined,
+          ancestorPreRequestScripts,
+          ancestorTestScripts,
+          iterationContext
+        )
+      }
+    }
+
+    execution()
       .then(() => {
         tab.value.document.status = "stopped"
       })
@@ -114,7 +159,8 @@ export class TestRunnerService extends Service {
     parentVariables: HoppCollection["variables"] = [],
     parentID?: string,
     parentPreRequestScripts: string[] = [],
-    parentTestScripts: string[] = []
+    parentTestScripts: string[] = [],
+    iterationContext?: IterationContext
   ) {
     try {
       // Compute inherited auth and headers for this collection
@@ -183,7 +229,8 @@ export class TestRunnerService extends Service {
           inheritedVariables,
           collection._ref_id || collection.id,
           inheritedPreRequestScripts,
-          inheritedTestScripts
+          inheritedTestScripts,
+          iterationContext
         )
       }
 
@@ -222,7 +269,8 @@ export class TestRunnerService extends Service {
           currentPath,
           inheritedVariables,
           inheritedPreRequestScripts,
-          inheritedTestScripts
+          inheritedTestScripts,
+          iterationContext
         )
 
         if (options.delay && options.delay > 0) {
@@ -315,7 +363,8 @@ export class TestRunnerService extends Service {
     path: number[],
     inheritedVariables: HoppCollectionVariable[] = [],
     inheritedPreRequestScripts: string[] = [],
-    inheritedTestScripts: string[] = []
+    inheritedTestScripts: string[] = [],
+    iterationContext?: IterationContext
   ) {
     if (options.stopRef?.value) {
       throw new Error("Test execution stopped")
@@ -343,7 +392,8 @@ export class TestRunnerService extends Service {
         inheritedVariables,
         initialEnvironmentState,
         inheritedPreRequestScripts,
-        inheritedTestScripts
+        inheritedTestScripts,
+        iterationContext
       )
 
       if (options.stopRef?.value) {

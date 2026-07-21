@@ -18,7 +18,10 @@ import { HoppEnvs } from "../types/request";
 import { ExpectResult, TestMetrics, TestRunnerRes } from "../types/response";
 import { getDurationInSeconds } from "./getters";
 import { createHoppFetchHook } from "./hopp-fetch";
-import { combineScriptsWithIIFE, filterValidScripts } from "@hoppscotch/js-sandbox/scripting";
+import {
+  combineScriptsWithIIFE,
+  filterValidScripts,
+} from "@hoppscotch/js-sandbox/scripting";
 
 /**
  * Executes test script and runs testDescriptorParser to generate test-report using
@@ -46,6 +49,7 @@ export const testRunner = (
             envs,
             legacySandbox,
             inheritedTestScripts = [],
+            iterationContext,
           }) => {
             const { status, statusText, headers, responseTime, body } =
               response;
@@ -76,6 +80,7 @@ export const testRunner = (
               response: effectiveResponse,
               experimentalScriptingSandbox,
               hoppFetchHook,
+              iterationContext,
             });
           }
         )
@@ -179,7 +184,8 @@ export const getTestScriptParams = (
   request: HoppRESTRequest,
   envs: HoppEnvs,
   legacySandbox: boolean,
-  inheritedTestScripts: string[] = []
+  inheritedTestScripts: string[] = [],
+  iterationContext?: TestScriptParams["iterationContext"]
 ) => {
   const testScriptParams: TestScriptParams = {
     request,
@@ -193,6 +199,7 @@ export const getTestScriptParams = (
     envs,
     legacySandbox,
     inheritedTestScripts,
+    iterationContext,
   };
   return testScriptParams;
 };

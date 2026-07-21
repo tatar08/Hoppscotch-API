@@ -4,6 +4,7 @@ import {
   HoppCollectionVariable,
   HoppRESTRequest,
 } from "@hoppscotch/data";
+import { IterationContext } from "@hoppscotch/js-sandbox";
 import { z } from "zod";
 
 import { TestReport } from "../interfaces/response";
@@ -46,4 +47,5 @@ export type ProcessRequestParams = {
   collectionVariables?: HoppCollectionVariable[];
   inheritedPreRequestScripts?: string[];
   inheritedTestScripts?: string[];
+  iterationContext?: IterationContext;
 };

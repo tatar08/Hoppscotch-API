@@ -6,6 +6,7 @@ import { cloneDeep } from "lodash"
 import { defaultModules, postRequestModule } from "~/cage-modules"
 import {
   HoppFetchHook,
+  IterationContext,
   TestDescriptor,
   TestResponse,
   TestResult,
@@ -22,7 +23,8 @@ const executeTestOnCage = async (
   envs: TestResult["envs"],
   request: HoppRESTRequest,
   response: TestResponse,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): Promise<E.Either<string, TestResult> | "retry"> => {
   const testRunStack: TestDescriptor[] = [
     { descriptor: "root", expectResults: [], children: [] },
@@ -49,6 +51,7 @@ const executeTestOnCage = async (
         request: cloneDeep(request),
         response: cloneDeep(response),
         // TODO: Post type update, accommodate for cookies although platform support is limited
+        iterationContext: cloneDeep(iterationContext),
         cookies: null,
         handleSandboxResults: ({ envs, testRunStack }) => {
           finalEnvs = envs
@@ -58,7 +61,7 @@ const executeTestOnCage = async (
           testPromises.push(promise)
         },
       },
-      captureHook
+      captureHook,
     ),
   ])
 
@@ -119,8 +122,8 @@ const executeTestOnCage = async (
       (r) =>
         r.status === "error" &&
         /^(ReferenceError|TypeError|SyntaxError|RangeError|URIError|EvalError|AggregateError|InternalError|Error):/.test(
-          r.message
-        )
+          r.message,
+        ),
     )
 
   if (runtimeErrors.length > 0) {
@@ -141,7 +144,8 @@ export const runPostRequestScriptWithFaradayCage = (
   envs: TestResult["envs"],
   request: HoppRESTRequest,
   response: TestResponse,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): TE.TaskEither<string, TestResult> => {
   return () =>
     (async () => {
@@ -154,7 +158,8 @@ export const runPostRequestScriptWithFaradayCage = (
           envs,
           request,
           response,
-          hoppFetchHook
+          hoppFetchHook,
+          iterationContext,
         )
 
         if (firstAttempt !== "retry") {
@@ -169,12 +174,13 @@ export const runPostRequestScriptWithFaradayCage = (
           envs,
           request,
           response,
-          hoppFetchHook
+          hoppFetchHook,
+          iterationContext,
         )
 
         if (retryResult === "retry") {
           return E.left(
-            "Script execution failed: sandbox initialization error (persistent)"
+            "Script execution failed: sandbox initialization error (persistent)",
           )
         }
 

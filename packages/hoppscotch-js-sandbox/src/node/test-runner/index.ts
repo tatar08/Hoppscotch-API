@@ -11,7 +11,7 @@ import { runPostRequestScriptWithFaradayCage } from "./experimental"
 // No involvement of cookies in the CLI context currently
 export const runTestScript = (
   testScript: string,
-  options: RunPostRequestScriptOptions
+  options: RunPostRequestScriptOptions,
 ): TE.TaskEither<string, TestResult> => {
   const responseObjHandle = preventCyclicObjects<TestResponse>(options.response)
 
@@ -29,7 +29,7 @@ export const runTestScript = (
   try {
     parseScriptForSyntax(
       testScript,
-      experimentalScriptingSandbox ? "experimental" : "legacy"
+      experimentalScriptingSandbox ? "experimental" : "legacy",
     )
   } catch (e) {
     const err = e as Error
@@ -38,7 +38,7 @@ export const runTestScript = (
   }
 
   if (experimentalScriptingSandbox) {
-    const { request, hoppFetchHook } = options as Extract<
+    const { request, hoppFetchHook, iterationContext } = options as Extract<
       RunPostRequestScriptOptions,
       { experimentalScriptingSandbox: true }
     >
@@ -48,7 +48,8 @@ export const runTestScript = (
       envs,
       request,
       resolvedResponse,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
   }
 
@@ -60,11 +61,11 @@ export const runTestScript = (
         return runPostRequestScriptWithIsolatedVm(
           testScript,
           envs,
-          resolvedResponse
+          resolvedResponse,
         )
       },
-      (error) => `Legacy sandbox execution failed: ${error}`
+      (error) => `Legacy sandbox execution failed: ${error}`,
     ),
-    TE.chain((taskEither) => taskEither)
+    TE.chain((taskEither) => taskEither),
   )
 }

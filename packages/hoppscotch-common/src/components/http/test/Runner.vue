@@ -14,7 +14,10 @@
             <HttpTestRunnerMeta :heading="t('environment.heading')">
               <HttpTestEnv />
             </HttpTestRunnerMeta>
-            <!-- <HttpTestRunnerMeta :heading="t('test.iterations')" :text="'1'" /> -->
+            <HttpTestRunnerMeta
+              :heading="t('collection_runner.iterations')"
+              :text="testRunnerConfig.iterations.toString()"
+            />
             <HttpTestRunnerMeta
               :heading="t('test.duration')"
               :text="duration ? msToHumanReadable(duration) : '...'"

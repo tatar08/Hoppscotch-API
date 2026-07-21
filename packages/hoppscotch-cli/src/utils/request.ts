@@ -239,6 +239,7 @@ export const processRequest =
       delay,
       legacySandbox,
       collectionVariables,
+      iterationContext,
       inheritedPreRequestScripts = [],
       inheritedTestScripts = [],
     } = params;
@@ -280,7 +281,8 @@ export const processRequest =
       processedEnvs,
       legacySandbox ?? false,
       collectionVariables,
-      inheritedPreRequestScripts
+      inheritedPreRequestScripts,
+      iterationContext
     )();
     if (E.isLeft(preRequestRes)) {
       printPreRequestRunner.fail();
@@ -334,7 +336,8 @@ export const processRequest =
       effectiveRequest,
       updatedEnvs,
       legacySandbox ?? false,
-      inheritedTestScripts
+      inheritedTestScripts,
+      iterationContext
     );
 
     // Executing test-runner.

@@ -86,13 +86,37 @@
   }
 
   globalThis.hopp = {
+    iteration: {
+      get index() {
+        return inputs.pmHasIterationContext() ? inputs.pmInfoIteration() : 0
+      },
+      get count() {
+        return inputs.pmHasIterationContext()
+          ? inputs.pmInfoIterationCount()
+          : 1
+      },
+      data: {
+        get: (key) =>
+          inputs.pmHasIterationContext()
+            ? inputs.pmIterationDataGet(key)
+            : undefined,
+        has: (key) =>
+          inputs.pmHasIterationContext()
+            ? inputs.pmIterationDataHas(key)
+            : false,
+        toObject: () =>
+          inputs.pmHasIterationContext()
+            ? inputs.pmIterationDataToObject()
+            : {},
+      },
+    },
     env: {
       get: (key) => {
         return convertMarkerToValue(
           inputs.envGetResolve(key, {
             fallbackToNull: true,
             source: "all",
-          })
+          }),
         )
       },
       getRaw: (key) => {
@@ -100,7 +124,7 @@
           inputs.envGet(key, {
             fallbackToNull: true,
             source: "all",
-          })
+          }),
         )
       },
       set: (key, value) => inputs.envSet(key, value),
@@ -117,7 +141,7 @@
             inputs.envGetResolve(key, {
               fallbackToNull: true,
               source: "active",
-            })
+            }),
           )
         },
         getRaw: (key) => {
@@ -125,7 +149,7 @@
             inputs.envGet(key, {
               fallbackToNull: true,
               source: "active",
-            })
+            }),
           )
         },
         set: (key, value) => inputs.envSet(key, value, { source: "active" }),
@@ -133,7 +157,7 @@
         reset: (key) => inputs.envReset(key, { source: "active" }),
         getInitialRaw: (key) => {
           return convertMarkerToValue(
-            inputs.envGetInitialRaw(key, { source: "active" })
+            inputs.envGetInitialRaw(key, { source: "active" }),
           )
         },
         setInitial: (key, value) =>
@@ -146,7 +170,7 @@
             inputs.envGetResolve(key, {
               fallbackToNull: true,
               source: "global",
-            })
+            }),
           )
         },
         getRaw: (key) => {
@@ -154,7 +178,7 @@
             inputs.envGet(key, {
               fallbackToNull: true,
               source: "global",
-            })
+            }),
           )
         },
         set: (key, value) => inputs.envSet(key, value, { source: "global" }),
@@ -162,7 +186,7 @@
         reset: (key) => inputs.envReset(key, { source: "global" }),
         getInitialRaw: (key) => {
           return convertMarkerToValue(
-            inputs.envGetInitialRaw(key, { source: "global" })
+            inputs.envGetInitialRaw(key, { source: "global" }),
           )
         },
         setInitial: (key, value) =>
@@ -333,7 +357,7 @@
 
               // Get query params from URL
               const urlParams = Array.from(parsed.searchParams.entries()).map(
-                ([key, value]) => ({ key, value })
+                ([key, value]) => ({ key, value }),
               )
 
               // Only merge from hopp.request.params if URL has no query params
@@ -395,7 +419,7 @@
                   components.queryParams
                     .map(
                       (p) =>
-                        `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`
+                        `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`,
                     )
                     .join("&")
                 : ""
@@ -421,7 +445,7 @@
                   parsed.queryParams
                     .map(
                       (p) =>
-                        `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`
+                        `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`,
                     )
                     .join("&")
                 : ""
@@ -434,7 +458,7 @@
             return params
               .map(
                 (p) =>
-                  `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`
+                  `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value)}`,
               )
               .join("&")
           },
@@ -458,7 +482,7 @@
               globalThis.hopp.request.setUrl(urlString.toString())
             } else {
               throw new Error(
-                "URL update requires a string or object with toString() method"
+                "URL update requires a string or object with toString() method",
               )
             }
           },
@@ -482,13 +506,13 @@
           removeQueryParams: (params) => {
             if (!Array.isArray(params) && typeof params !== "string") {
               throw new Error(
-                "removeQueryParams requires an array of param names or a single param name"
+                "removeQueryParams requires an array of param names or a single param name",
               )
             }
             const keysToRemove = Array.isArray(params) ? params : [params]
             const currentParsed = urlObj._parseUrl()
             const updatedParams = currentParsed.queryParams.filter(
-              (p) => !keysToRemove.includes(p.key)
+              (p) => !keysToRemove.includes(p.key),
             )
             currentParsed.queryParams = updatedParams
             globalThis.hopp.request.setUrl(urlObj._rebuildUrl(currentParsed))
@@ -499,7 +523,7 @@
                 value: p.value,
                 active: true,
                 description: "",
-              }))
+              })),
             )
           },
         }
@@ -594,7 +618,7 @@
                   value: param.value || "",
                 })
                 globalThis.hopp.request.setUrl(
-                  urlObj._rebuildUrl(currentParsed)
+                  urlObj._rebuildUrl(currentParsed),
                 )
               },
 
@@ -603,10 +627,10 @@
                   throw new Error("Query param key must be a string")
                 const currentParsed = urlObj._parseUrl()
                 currentParsed.queryParams = currentParsed.queryParams.filter(
-                  (p) => p.key !== key
+                  (p) => p.key !== key,
                 )
                 globalThis.hopp.request.setUrl(
-                  urlObj._rebuildUrl(currentParsed)
+                  urlObj._rebuildUrl(currentParsed),
                 )
               },
 
@@ -615,7 +639,7 @@
                   throw new Error("Query param must have a 'key' property")
                 const currentParsed = urlObj._parseUrl()
                 const idx = currentParsed.queryParams.findIndex(
-                  (p) => p.key === param.key
+                  (p) => p.key === param.key,
                 )
                 if (idx >= 0) {
                   currentParsed.queryParams[idx].value = param.value || ""
@@ -626,7 +650,7 @@
                   })
                 }
                 globalThis.hopp.request.setUrl(
-                  urlObj._rebuildUrl(currentParsed)
+                  urlObj._rebuildUrl(currentParsed),
                 )
               },
 
@@ -634,7 +658,7 @@
                 const currentParsed = urlObj._parseUrl()
                 currentParsed.queryParams = []
                 globalThis.hopp.request.setUrl(
-                  urlObj._rebuildUrl(currentParsed)
+                  urlObj._rebuildUrl(currentParsed),
                 )
                 // Also clear the params array to ensure consistency
                 globalThis.hopp.request.setParams([])
@@ -737,7 +761,7 @@
                 if (before) {
                   // Find position to insert before
                   const beforeIdx = currentParsed.queryParams.findIndex(
-                    (p) => p.key === before
+                    (p) => p.key === before,
                   )
                   if (beforeIdx >= 0) {
                     currentParsed.queryParams.splice(beforeIdx, 0, {
@@ -760,7 +784,7 @@
                 }
 
                 globalThis.hopp.request.setUrl(
-                  urlObj._rebuildUrl(currentParsed)
+                  urlObj._rebuildUrl(currentParsed),
                 )
               },
 
@@ -771,7 +795,7 @@
 
                 // Remove existing instances of this key
                 currentParsed.queryParams = currentParsed.queryParams.filter(
-                  (p) => p.key !== item.key
+                  (p) => p.key !== item.key,
                 )
 
                 // Add at end
@@ -781,7 +805,7 @@
                 })
 
                 globalThis.hopp.request.setUrl(
-                  urlObj._rebuildUrl(currentParsed)
+                  urlObj._rebuildUrl(currentParsed),
                 )
               },
 
@@ -808,7 +832,7 @@
                 sourceArray.forEach((item) => {
                   if (!item || !item.key) return
                   const idx = currentParsed.queryParams.findIndex(
-                    (p) => p.key === item.key
+                    (p) => p.key === item.key,
                   )
                   if (idx >= 0) {
                     // Update existing
@@ -828,12 +852,12 @@
                     .filter((i) => i && i.key)
                     .map((i) => i.key)
                   currentParsed.queryParams = currentParsed.queryParams.filter(
-                    (p) => sourceKeys.includes(p.key)
+                    (p) => sourceKeys.includes(p.key),
                   )
                 }
 
                 globalThis.hopp.request.setUrl(
-                  urlObj._rebuildUrl(currentParsed)
+                  urlObj._rebuildUrl(currentParsed),
                 )
               },
             }
@@ -861,7 +885,7 @@
         try {
           const parsed = new URL(urlString)
           const urlParams = Array.from(parsed.searchParams.entries()).map(
-            ([key, value]) => ({ key, value, active: true, description: "" })
+            ([key, value]) => ({ key, value, active: true, description: "" }),
           )
           globalThis.hopp.request.setParams(urlParams)
         } catch {
@@ -879,7 +903,7 @@
       set method(value) {
         if (typeof value !== "string") {
           throw new Error(
-            "Method must be a string (GET, POST, PUT, DELETE, etc.)"
+            "Method must be a string (GET, POST, PUT, DELETE, etc.)",
           )
         }
         globalThis.hopp.request.setMethod(value)
@@ -892,7 +916,7 @@
           get: (name) => {
             const headers = globalThis.hopp.request.headers
             const header = headers.find(
-              (h) => h.key.toLowerCase() === name.toLowerCase()
+              (h) => h.key.toLowerCase() === name.toLowerCase(),
             )
             return header ? header.value : null
           },
@@ -900,7 +924,7 @@
           has: (name) => {
             const headers = globalThis.hopp.request.headers
             return headers.some(
-              (h) => h.key.toLowerCase() === name.toLowerCase()
+              (h) => h.key.toLowerCase() === name.toLowerCase(),
             )
           },
 
@@ -925,7 +949,7 @@
           add: (header) => {
             if (!header || typeof header !== "object") {
               throw new Error(
-                "Header must be an object with 'key' and 'value' properties"
+                "Header must be an object with 'key' and 'value' properties",
               )
             }
             if (!header.key) {
@@ -944,7 +968,7 @@
           upsert: (header) => {
             if (!header || typeof header !== "object") {
               throw new Error(
-                "Header must be an object with 'key' and 'value' properties"
+                "Header must be an object with 'key' and 'value' properties",
               )
             }
             if (!header.key) {
@@ -990,7 +1014,7 @@
             if (typeof rule === "string") {
               return (
                 headers.find(
-                  (h) => h.key.toLowerCase() === rule.toLowerCase()
+                  (h) => h.key.toLowerCase() === rule.toLowerCase(),
                 ) || null
               )
             }
@@ -1002,13 +1026,13 @@
             if (typeof item === "string") {
               // Find by key (case-insensitive)
               return headers.findIndex(
-                (h) => h.key.toLowerCase() === item.toLowerCase()
+                (h) => h.key.toLowerCase() === item.toLowerCase(),
               )
             }
             if (item && typeof item === "object" && item.key) {
               // Find by object with key (case-insensitive)
               return headers.findIndex(
-                (h) => h.key.toLowerCase() === item.key.toLowerCase()
+                (h) => h.key.toLowerCase() === item.key.toLowerCase(),
               )
             }
             return -1
@@ -1023,7 +1047,7 @@
             if (before) {
               // Find position to insert before (case-insensitive)
               const beforeIdx = headers.findIndex(
-                (h) => h.key.toLowerCase() === before.toLowerCase()
+                (h) => h.key.toLowerCase() === before.toLowerCase(),
               )
               if (beforeIdx >= 0) {
                 const newHeaders = [...headers]
@@ -1088,7 +1112,7 @@
                 .map((i) => i.key.toLowerCase())
               const currentHeaders = globalThis.hopp.request.headers
               const filteredHeaders = currentHeaders.filter((h) =>
-                sourceKeys.includes(h.key.toLowerCase())
+                sourceKeys.includes(h.key.toLowerCase()),
               )
               globalThis.hopp.request.setHeaders(filteredHeaders)
             }
@@ -1150,12 +1174,12 @@
 
                 default:
                   throw new Error(
-                    `Unsupported body mode: ${mode}. Supported modes: raw, urlencoded, formdata, file`
+                    `Unsupported body mode: ${mode}. Supported modes: raw, urlencoded, formdata, file`,
                   )
               }
             } else {
               throw new Error(
-                "Body spec must be a string or object with mode property"
+                "Body spec must be a string or object with mode property",
               )
             }
           },
@@ -1238,16 +1262,21 @@
       get requestId() {
         return inputs.pmInfoRequestId()
       },
-      // Unsupported Collection Runner features
       get iteration() {
-        throw new Error(
-          "pm.info.iteration is not supported in Hoppscotch (Collection Runner feature)"
-        )
+        if (!inputs.pmHasIterationContext()) {
+          throw new Error(
+            "pm.info.iteration is not supported in Hoppscotch (Collection Runner feature)",
+          )
+        }
+        return inputs.pmInfoIteration()
       },
       get iterationCount() {
-        throw new Error(
-          "pm.info.iterationCount is not supported in Hoppscotch (Collection Runner feature)"
-        )
+        if (!inputs.pmHasIterationContext()) {
+          throw new Error(
+            "pm.info.iterationCount is not supported in Hoppscotch (Collection Runner feature)",
+          )
+        }
+        return inputs.pmInfoIterationCount()
       },
     },
 
@@ -1256,7 +1285,7 @@
       // Check if fetch is available
       if (typeof fetch === "undefined") {
         const error = new Error(
-          "pm.sendRequest() requires fetch API support. Enable experimental scripting sandbox or ensure fetch is available in your environment."
+          "pm.sendRequest() requires fetch API support. Enable experimental scripting sandbox or ensure fetch is available in your environment.",
         )
         callback(error, null)
         return
@@ -1279,7 +1308,7 @@
             // Array format: [{ key: 'Content-Type', value: 'application/json', disabled: false }]
             // Filter out disabled headers and handle duplicates properly
             const activeHeaders = urlOrRequest.header.filter(
-              (h) => h.disabled !== true
+              (h) => h.disabled !== true,
             )
 
             // Check if there are duplicate keys (e.g., multiple Set-Cookie headers)
@@ -1302,7 +1331,7 @@
             } else {
               // No duplicates - simple object is fine
               headers = Object.fromEntries(
-                activeHeaders.map((h) => [h.key, h.value])
+                activeHeaders.map((h) => [h.key, h.value]),
               )
             }
           } else if (typeof urlOrRequest.header === "object") {
@@ -1330,7 +1359,7 @@
             if (options.headers instanceof Headers) {
               options.headers.set(
                 "Content-Type",
-                "application/x-www-form-urlencoded"
+                "application/x-www-form-urlencoded",
               )
             } else {
               options.headers["Content-Type"] =
@@ -1382,7 +1411,7 @@
             } else {
               // Fallback: use entries() for all headers
               headerEntries = Array.from(response.headers.entries()).map(
-                ([k, v]) => ({ key: k, value: v })
+                ([k, v]) => ({ key: k, value: v }),
               )
             }
 
@@ -1394,7 +1423,7 @@
                 value: (name) => {
                   const lowerName = String(name).toLowerCase()
                   return headerEntries.some(
-                    (h) => h.key.toLowerCase() === lowerName
+                    (h) => h.key.toLowerCase() === lowerName,
                   )
                 },
                 enumerable: false,
@@ -1404,7 +1433,7 @@
                 value: (name) => {
                   const lowerName = String(name).toLowerCase()
                   const header = headerEntries.find(
-                    (h) => h.key.toLowerCase() === lowerName
+                    (h) => h.key.toLowerCase() === lowerName,
                   )
                   return header ? header.value : null
                 },
@@ -1435,7 +1464,7 @@
                 get: (name) => {
                   // Parse cookies from Set-Cookie headers in the response
                   const setCookieHeaders = headerEntries.filter(
-                    (h) => h.key.toLowerCase() === "set-cookie"
+                    (h) => h.key.toLowerCase() === "set-cookie",
                   )
 
                   for (const header of setCookieHeaders) {
@@ -1453,7 +1482,7 @@
                 },
                 has: (name) => {
                   const setCookieHeaders = headerEntries.filter(
-                    (h) => h.key.toLowerCase() === "set-cookie"
+                    (h) => h.key.toLowerCase() === "set-cookie",
                   )
 
                   for (const header of setCookieHeaders) {
@@ -1466,7 +1495,7 @@
                 },
                 toObject: () => {
                   const setCookieHeaders = headerEntries.filter(
-                    (h) => h.key.toLowerCase() === "set-cookie"
+                    (h) => h.key.toLowerCase() === "set-cookie",
                   )
 
                   const cookies = {}
@@ -1497,37 +1526,37 @@
     collectionVariables: {
       get: () => {
         throw new Error(
-          "pm.collectionVariables.get() is not supported in Hoppscotch (use environment or request variables instead)"
+          "pm.collectionVariables.get() is not supported in Hoppscotch (use environment or request variables instead)",
         )
       },
       set: () => {
         throw new Error(
-          "pm.collectionVariables.set() is not supported in Hoppscotch (use environment or request variables instead)"
+          "pm.collectionVariables.set() is not supported in Hoppscotch (use environment or request variables instead)",
         )
       },
       unset: () => {
         throw new Error(
-          "pm.collectionVariables.unset() is not supported in Hoppscotch (use environment or request variables instead)"
+          "pm.collectionVariables.unset() is not supported in Hoppscotch (use environment or request variables instead)",
         )
       },
       has: () => {
         throw new Error(
-          "pm.collectionVariables.has() is not supported in Hoppscotch (use environment or request variables instead)"
+          "pm.collectionVariables.has() is not supported in Hoppscotch (use environment or request variables instead)",
         )
       },
       clear: () => {
         throw new Error(
-          "pm.collectionVariables.clear() is not supported in Hoppscotch (use environment or request variables instead)"
+          "pm.collectionVariables.clear() is not supported in Hoppscotch (use environment or request variables instead)",
         )
       },
       toObject: () => {
         throw new Error(
-          "pm.collectionVariables.toObject() is not supported in Hoppscotch (use environment or request variables instead)"
+          "pm.collectionVariables.toObject() is not supported in Hoppscotch (use environment or request variables instead)",
         )
       },
       replaceIn: () => {
         throw new Error(
-          "pm.collectionVariables.replaceIn() is not supported in Hoppscotch (use environment or request variables instead)"
+          "pm.collectionVariables.replaceIn() is not supported in Hoppscotch (use environment or request variables instead)",
         )
       },
     },
@@ -1536,17 +1565,17 @@
     vault: {
       get: () => {
         throw new Error(
-          "pm.vault.get() is not supported in Hoppscotch (Postman Vault feature)"
+          "pm.vault.get() is not supported in Hoppscotch (Postman Vault feature)",
         )
       },
       set: () => {
         throw new Error(
-          "pm.vault.set() is not supported in Hoppscotch (Postman Vault feature)"
+          "pm.vault.set() is not supported in Hoppscotch (Postman Vault feature)",
         )
       },
       unset: () => {
         throw new Error(
-          "pm.vault.unset() is not supported in Hoppscotch (Postman Vault feature)"
+          "pm.vault.unset() is not supported in Hoppscotch (Postman Vault feature)",
         )
       },
     },
@@ -1555,47 +1584,58 @@
     visualizer: {
       set: () => {
         throw new Error(
-          "pm.visualizer.set() is not supported in Hoppscotch (Postman Visualizer feature)"
+          "pm.visualizer.set() is not supported in Hoppscotch (Postman Visualizer feature)",
         )
       },
       clear: () => {
         throw new Error(
-          "pm.visualizer.clear() is not supported in Hoppscotch (Postman Visualizer feature)"
+          "pm.visualizer.clear() is not supported in Hoppscotch (Postman Visualizer feature)",
         )
       },
     },
 
-    // Iteration data (unsupported)
     iterationData: {
-      get: () => {
-        throw new Error(
-          "pm.iterationData.get() is not supported in Hoppscotch (Collection Runner feature)"
-        )
+      get: (key) => {
+        if (!inputs.pmHasIterationContext()) {
+          throw new Error(
+            "pm.iterationData.get() is not supported in Hoppscotch (Collection Runner feature)",
+          )
+        }
+        return inputs.pmIterationDataGet(key)
       },
       set: () => {
         throw new Error(
-          "pm.iterationData.set() is not supported in Hoppscotch (Collection Runner feature)"
+          "pm.iterationData.set() is not supported in Hoppscotch (Collection Runner feature)",
         )
       },
       unset: () => {
         throw new Error(
-          "pm.iterationData.unset() is not supported in Hoppscotch (Collection Runner feature)"
+          "pm.iterationData.unset() is not supported in Hoppscotch (Collection Runner feature)",
         )
       },
-      has: () => {
-        throw new Error(
-          "pm.iterationData.has() is not supported in Hoppscotch (Collection Runner feature)"
-        )
+      has: (key) => {
+        if (!inputs.pmHasIterationContext()) {
+          throw new Error(
+            "pm.iterationData.has() is not supported in Hoppscotch (Collection Runner feature)",
+          )
+        }
+        return inputs.pmIterationDataHas(key)
       },
       toObject: () => {
-        throw new Error(
-          "pm.iterationData.toObject() is not supported in Hoppscotch (Collection Runner feature)"
-        )
+        if (!inputs.pmHasIterationContext()) {
+          throw new Error(
+            "pm.iterationData.toObject() is not supported in Hoppscotch (Collection Runner feature)",
+          )
+        }
+        return inputs.pmIterationDataToObject()
       },
       toJSON: () => {
-        throw new Error(
-          "pm.iterationData.toJSON() is not supported in Hoppscotch (Collection Runner feature)"
-        )
+        if (!inputs.pmHasIterationContext()) {
+          throw new Error(
+            "pm.iterationData.toJSON() is not supported in Hoppscotch (Collection Runner feature)",
+          )
+        }
+        return inputs.pmIterationDataToObject()
       },
     },
 
@@ -1613,17 +1653,17 @@
       })(),
       setNextRequest: () => {
         throw new Error(
-          "pm.execution.setNextRequest() is not supported in Hoppscotch (Collection Runner feature)"
+          "pm.execution.setNextRequest() is not supported in Hoppscotch (Collection Runner feature)",
         )
       },
       skipRequest: () => {
         throw new Error(
-          "pm.execution.skipRequest() is not supported in Hoppscotch (Collection Runner feature)"
+          "pm.execution.skipRequest() is not supported in Hoppscotch (Collection Runner feature)",
         )
       },
       runRequest: () => {
         throw new Error(
-          "pm.execution.runRequest() is not supported in Hoppscotch (Collection Runner feature)"
+          "pm.execution.runRequest() is not supported in Hoppscotch (Collection Runner feature)",
         )
       },
     },
@@ -1631,7 +1671,7 @@
     // Package imports (unsupported)
     require: (packageName) => {
       throw new Error(
-        `pm.require('${packageName}') is not supported in Hoppscotch (Package Library feature)`
+        `pm.require('${packageName}') is not supported in Hoppscotch (Package Library feature)`,
       )
     },
   }

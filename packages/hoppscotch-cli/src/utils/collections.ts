@@ -1,4 +1,5 @@
 import { HoppCollection, HoppRESTRequest } from "@hoppscotch/data";
+import { IterationContext } from "@hoppscotch/js-sandbox";
 import chalk from "chalk";
 import { log } from "console";
 import * as A from "fp-ts/Array";
@@ -74,11 +75,19 @@ export const collectionsRunner = async (
 
     // Reset `envs` to the original value at the start of each iteration
     envs.selected = [...originalSelectedEnvs];
+    let iterationContext: IterationContext | undefined;
 
     if (iterationData) {
       // Ensure last item is picked if the iteration count exceeds size of the iteration data
       const iterationDataItem =
         iterationData[Math.min(count, iterationData.length - 1)];
+      iterationContext = {
+        index: count,
+        count: resolvedIterationCount,
+        data: Object.fromEntries(
+          iterationDataItem.map(({ key, currentValue }) => [key, currentValue])
+        ),
+      };
 
       // Ensure iteration data takes priority over supplied environment variables
       envs.selected = envs.selected
@@ -96,7 +105,8 @@ export const collectionsRunner = async (
         envs,
         resolvedDelay,
         requestsReport,
-        legacySandbox
+        legacySandbox,
+        iterationContext
       );
     }
   }
@@ -111,6 +121,7 @@ const processCollection = async (
   delay: number,
   requestsReport: RequestReport[],
   legacySandbox?: boolean,
+  iterationContext?: IterationContext,
   ancestorPreRequestScripts: string[] = [],
   ancestorTestScripts: string[] = []
 ) => {
@@ -140,6 +151,7 @@ const processCollection = async (
       envs,
       delay,
       legacySandbox,
+      iterationContext,
       collectionVariables,
       inheritedPreRequestScripts,
       inheritedTestScripts,
@@ -205,6 +217,7 @@ const processCollection = async (
       delay,
       requestsReport,
       legacySandbox,
+      iterationContext,
       inheritedPreRequestScripts,
       inheritedTestScripts
     );

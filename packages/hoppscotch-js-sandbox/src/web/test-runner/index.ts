@@ -5,6 +5,7 @@ import { cloneDeep } from "lodash-es"
 import { defaultModules, postRequestModule } from "~/cage-modules"
 import {
   HoppFetchHook,
+  IterationContext,
   RunPostRequestScriptOptions,
   SandboxTestResult,
   TestDescriptor,
@@ -21,14 +22,14 @@ import Worker from "./worker?worker&inline"
 const runPostRequestScriptWithWebWorker = (
   testScript: string,
   envs: TestResult["envs"],
-  response: TestResponse
+  response: TestResponse,
 ): Promise<E.Either<string, SandboxTestResult>> => {
   return new Promise((resolve) => {
     const worker = new Worker()
 
     // Listen for the results from the web worker
     worker.addEventListener("message", (event: MessageEvent) =>
-      resolve(event.data.results)
+      resolve(event.data.results),
     )
 
     // Send the script to the web worker
@@ -51,7 +52,8 @@ const executeTestOnCage = async (
   request: HoppRESTRequest,
   response: TestResponse,
   cookies: Cookie[] | null,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): Promise<E.Either<string, SandboxTestResult> | "retry"> => {
   const testRunStack: TestDescriptor[] = [
     { descriptor: "root", expectResults: [], children: [] },
@@ -82,6 +84,7 @@ const executeTestOnCage = async (
         request: cloneDeep(request),
         response: cloneDeep(response),
         cookies: cookies ? cloneDeep(cookies) : null,
+        iterationContext: cloneDeep(iterationContext),
         handleSandboxResults: ({ envs, testRunStack, cookies }) => {
           finalEnvs = envs
           finalTestResults = testRunStack
@@ -91,7 +94,7 @@ const executeTestOnCage = async (
           testPromises.push(promise)
         },
       },
-      captureHook
+      captureHook,
     ),
   ])
 
@@ -161,7 +164,8 @@ const runPostRequestScriptWithFaradayCage = async (
   request: HoppRESTRequest,
   response: TestResponse,
   cookies: Cookie[] | null,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): Promise<E.Either<string, SandboxTestResult>> => {
   try {
     const cage = await acquireCage()
@@ -173,7 +177,8 @@ const runPostRequestScriptWithFaradayCage = async (
       request,
       response,
       cookies,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
 
     if (firstAttempt !== "retry") {
@@ -189,12 +194,13 @@ const runPostRequestScriptWithFaradayCage = async (
       request,
       response,
       cookies,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
 
     if (retryResult === "retry") {
       return E.left(
-        "Script execution failed: sandbox initialization error (persistent)"
+        "Script execution failed: sandbox initialization error (persistent)",
       )
     }
 
@@ -208,7 +214,7 @@ const runPostRequestScriptWithFaradayCage = async (
 
 export const runTestScript = async (
   testScript: string,
-  options: RunPostRequestScriptOptions
+  options: RunPostRequestScriptOptions,
 ): Promise<E.Either<string, SandboxTestResult>> => {
   const responseObjHandle = preventCyclicObjects<TestResponse>(options.response)
 
@@ -227,7 +233,7 @@ export const runTestScript = async (
   try {
     parseScriptForSyntax(
       testScript,
-      experimentalScriptingSandbox ? "experimental" : "legacy"
+      experimentalScriptingSandbox ? "experimental" : "legacy",
     )
   } catch (e) {
     const err = e as Error
@@ -236,10 +242,11 @@ export const runTestScript = async (
   }
 
   if (experimentalScriptingSandbox) {
-    const { request, cookies, hoppFetchHook } = options as Extract<
-      RunPostRequestScriptOptions,
-      { experimentalScriptingSandbox: true }
-    >
+    const { request, cookies, hoppFetchHook, iterationContext } =
+      options as Extract<
+        RunPostRequestScriptOptions,
+        { experimentalScriptingSandbox: true }
+      >
 
     return runPostRequestScriptWithFaradayCage(
       testScript,
@@ -247,7 +254,8 @@ export const runTestScript = async (
       request,
       resolvedResponse,
       cookies,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
   }
 

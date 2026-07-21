@@ -4,7 +4,12 @@ import * as TE from "fp-ts/lib/TaskEither"
 import { cloneDeep } from "lodash"
 
 import { defaultModules, preRequestModule } from "~/cage-modules"
-import { HoppFetchHook, SandboxPreRequestResult, TestResult } from "~/types"
+import {
+  HoppFetchHook,
+  IterationContext,
+  SandboxPreRequestResult,
+  TestResult,
+} from "~/types"
 import { acquireCage, resetCage, isInfraError } from "~/utils/cage"
 
 /**
@@ -17,7 +22,8 @@ const executePreRequestOnCage = async (
   envs: TestResult["envs"],
   request: HoppRESTRequest,
   cookies: Cookie[] | null,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): Promise<E.Either<string, SandboxPreRequestResult> | "retry"> => {
   let finalEnvs = envs
   let finalRequest = request
@@ -39,13 +45,14 @@ const executePreRequestOnCage = async (
         envs: cloneDeep(envs),
         request: cloneDeep(request),
         cookies: cookies ? cloneDeep(cookies) : null,
+        iterationContext: cloneDeep(iterationContext),
         handleSandboxResults: ({ envs, request, cookies }) => {
           finalEnvs = envs
           finalRequest = request
           finalCookies = cookies
         },
       },
-      captureHook
+      captureHook,
     ),
   ])
 
@@ -102,7 +109,8 @@ export const runPreRequestScriptWithFaradayCage = (
   envs: TestResult["envs"],
   request: HoppRESTRequest,
   cookies: Cookie[] | null,
-  hoppFetchHook?: HoppFetchHook
+  hoppFetchHook?: HoppFetchHook,
+  iterationContext?: IterationContext,
 ): TE.TaskEither<string, SandboxPreRequestResult> => {
   return () =>
     (async () => {
@@ -115,7 +123,8 @@ export const runPreRequestScriptWithFaradayCage = (
           envs,
           request,
           cookies,
-          hoppFetchHook
+          hoppFetchHook,
+          iterationContext,
         )
 
         if (firstAttempt !== "retry") {
@@ -130,12 +139,13 @@ export const runPreRequestScriptWithFaradayCage = (
           envs,
           request,
           cookies,
-          hoppFetchHook
+          hoppFetchHook,
+          iterationContext,
         )
 
         if (retryResult === "retry") {
           return E.left(
-            "Script execution failed: sandbox initialization error (persistent)"
+            "Script execution failed: sandbox initialization error (persistent)",
           )
         }
 

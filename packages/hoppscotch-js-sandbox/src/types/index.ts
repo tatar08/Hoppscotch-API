@@ -44,6 +44,12 @@ type SandboxFunction = ReturnType<typeof defineSandboxFn>
  */
 export type SandboxValue = any
 
+export type IterationContext = {
+  index: number
+  count: number
+  data: Record<string, SandboxValue>
+}
+
 /**
  * The response object structure exposed to the test script
  */
@@ -193,6 +199,7 @@ export type RunPreRequestScriptOptions =
       envs: TestResult["envs"]
       request: HoppRESTRequest
       cookies: Cookie[] | null // Exclusive to the Desktop App
+      iterationContext?: IterationContext
       experimentalScriptingSandbox: true
       hoppFetchHook?: HoppFetchHook // Optional hook for hopp.fetch() implementation
     }
@@ -208,6 +215,7 @@ export type RunPostRequestScriptOptions =
       hoppFetchHook?: HoppFetchHook // Optional hook for hopp.fetch() implementation
       response: TestResponse
       cookies: Cookie[] | null // Exclusive to the Desktop App
+      iterationContext?: IterationContext
       experimentalScriptingSandbox: true
     }
   | {
@@ -237,7 +245,7 @@ export type EnvMethods = {
     get: (key: string, options?: EnvAPIOptions) => string | null | undefined
     getResolve: (
       key: string,
-      options?: EnvAPIOptions
+      options?: EnvAPIOptions,
     ) => string | null | undefined
     set: (key: string, value: string, options?: EnvAPIOptions) => void
     unset: (key: string, options?: EnvAPIOptions) => void
@@ -281,6 +289,12 @@ export interface PwNamespaceMethods {
 export interface PmNamespaceMethods {
   pmInfoRequestName: SandboxFunction
   pmInfoRequestId: SandboxFunction
+  pmHasIterationContext: SandboxFunction
+  pmInfoIteration: SandboxFunction
+  pmInfoIterationCount: SandboxFunction
+  pmIterationDataGet: SandboxFunction
+  pmIterationDataHas: SandboxFunction
+  pmIterationDataToObject: SandboxFunction
 }
 
 /**
@@ -368,5 +382,5 @@ export type FetchCallMeta = {
  */
 export type HoppFetchHook = (
   input: RequestInfo | URL,
-  init?: RequestInit
+  init?: RequestInit,
 ) => Promise<Response>

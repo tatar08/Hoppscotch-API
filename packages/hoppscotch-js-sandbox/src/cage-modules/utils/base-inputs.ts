@@ -1,7 +1,7 @@
 import { Cookie, HoppRESTRequest } from "@hoppscotch/data"
 import { CageModuleCtx, defineSandboxFn } from "faraday-cage/modules"
 
-import { TestResult, BaseInputs, SandboxValue } from "~/types"
+import { TestResult, BaseInputs, SandboxValue, IterationContext } from "~/types"
 import {
   getSharedCookieMethods,
   getSharedEnvMethods,
@@ -22,6 +22,7 @@ type BaseInputsConfig = {
   envs: TestResult["envs"]
   request: HoppRESTRequest
   cookies: Cookie[] | null
+  iterationContext?: IterationContext
   getUpdatedRequest?: () => HoppRESTRequest
 }
 
@@ -30,7 +31,7 @@ type BaseInputsConfig = {
  */
 export const createBaseInputs = (
   ctx: CageModuleCtx,
-  config: BaseInputsConfig
+  config: BaseInputsConfig,
 ): BaseInputs => {
   // Get environment methods - Applicable to both hopp and pw namespaces
   const {
@@ -40,14 +41,14 @@ export const createBaseInputs = (
   } = getSharedEnvMethods(config.envs, true)
 
   const { methods: cookieMethods, getUpdatedCookies } = getSharedCookieMethods(
-    config.cookies
+    config.cookies,
   )
 
   // Get request properties - shared across pre and post request contexts
   // For pre-request, use the updater function to read from mutated request
   const requestProps = getSharedRequestProps(
     config.request,
-    config.getUpdatedRequest
+    config.getUpdatedRequest,
   )
 
   // Cookie accessors
@@ -57,35 +58,35 @@ export const createBaseInputs = (
       "cookieGet",
       (domain: SandboxValue, name: SandboxValue) => {
         return cookieMethods.get(domain, name) || null
-      }
+      },
     ),
     cookieSet: defineSandboxFn(
       ctx,
       "cookieSet",
       (domain: SandboxValue, cookie: SandboxValue) => {
         return cookieMethods.set(domain, cookie)
-      }
+      },
     ),
     cookieHas: defineSandboxFn(
       ctx,
       "cookieHas",
       (domain: SandboxValue, name: SandboxValue) => {
         return cookieMethods.has(domain, name)
-      }
+      },
     ),
     cookieGetAll: defineSandboxFn(
       ctx,
       "cookieGetAll",
       (domain: SandboxValue) => {
         return cookieMethods.getAll(domain)
-      }
+      },
     ),
     cookieDelete: defineSandboxFn(
       ctx,
       "cookieDelete",
       (domain: SandboxValue, name: SandboxValue) => {
         return cookieMethods.delete(domain, name)
-      }
+      },
     ),
     cookieClear: defineSandboxFn(ctx, "cookieClear", (domain: SandboxValue) => {
       return cookieMethods.clear(domain)
@@ -105,7 +106,10 @@ export const createBaseInputs = (
   // Combine all namespace methods
   const pwMethods = createPwNamespaceMethods(ctx, envMethods, requestProps)
   const hoppMethods = createHoppNamespaceMethods(ctx, envMethods, requestProps)
-  const pmMethods = createPmNamespaceMethods(ctx, config)
+  const pmMethods = createPmNamespaceMethods(ctx, {
+    request: config.request,
+    iterationContext: config.iterationContext,
+  })
 
   // PM namespace-specific setter that accepts any type (for type preservation)
   const pmEnvSetAny = defineSandboxFn(
@@ -113,7 +117,7 @@ export const createBaseInputs = (
     "pmEnvSetAny",
     function (key: SandboxValue, value: SandboxValue, options: SandboxValue) {
       return pmSetAny(key, value, options)
-    }
+    },
   )
 
   return {

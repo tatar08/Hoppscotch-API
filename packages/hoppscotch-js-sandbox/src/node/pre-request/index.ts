@@ -6,22 +6,24 @@ import { runPreRequestScriptWithFaradayCage } from "./experimental"
 
 export const runPreRequestScript = (
   preRequestScript: string,
-  options: RunPreRequestScriptOptions
+  options: RunPreRequestScriptOptions,
 ): TE.TaskEither<string, SandboxPreRequestResult> => {
   const { envs, experimentalScriptingSandbox = true } = options
 
   if (experimentalScriptingSandbox) {
-    const { request, cookies, hoppFetchHook } = options as Extract<
-      RunPreRequestScriptOptions,
-      { experimentalScriptingSandbox: true }
-    >
+    const { request, cookies, hoppFetchHook, iterationContext } =
+      options as Extract<
+        RunPreRequestScriptOptions,
+        { experimentalScriptingSandbox: true }
+      >
 
     return runPreRequestScriptWithFaradayCage(
       preRequestScript,
       envs,
       request,
       cookies,
-      hoppFetchHook
+      hoppFetchHook,
+      iterationContext,
     )
   }
 
@@ -32,8 +34,8 @@ export const runPreRequestScript = (
         const { runPreRequestScriptWithIsolatedVm } = await import("./legacy")
         return runPreRequestScriptWithIsolatedVm(preRequestScript, envs)
       },
-      (error) => `Legacy sandbox execution failed: ${error}`
+      (error) => `Legacy sandbox execution failed: ${error}`,
     ),
-    TE.chain((taskEither) => taskEither)
+    TE.chain((taskEither) => taskEither),
   )
 }

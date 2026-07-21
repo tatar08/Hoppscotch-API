@@ -16,6 +16,121 @@
                 {{ t("collection_runner.run_config") }}
               </h4>
               <div class="mt-4">
+                <HoppSmartInput
+                  v-model="config.iterations as any"
+                  type="number"
+                  min="1"
+                  :label="t('collection_runner.iterations')"
+                  input-styles="floating-input"
+                />
+                <p v-if="!validIterations" class="text-xs text-red-500 mt-1">
+                  {{ t("collection_runner.invalid_iterations") }}
+                </p>
+              </div>
+
+              <div class="mt-4">
+                <label class="text-xs text-secondaryLight">
+                  {{ t("collection_runner.dataset_file") }}
+                </label>
+                <input
+                  ref="datasetInput"
+                  type="file"
+                  accept=".csv,.json,text/csv,application/json"
+                  class="input mt-2 w-full cursor-pointer"
+                  @change="onDatasetChange"
+                />
+                <p class="text-xs text-secondaryLight mt-2">
+                  {{ t("collection_runner.dataset_local_only") }}
+                </p>
+              </div>
+
+              <div v-if="datasetErrors.length" class="mt-3 text-red-500">
+                <p v-for="error in datasetErrors" :key="error" class="text-xs">
+                  {{ error }}
+                </p>
+              </div>
+
+              <div v-if="dataset" class="mt-4">
+                <div class="flex items-center justify-between gap-4">
+                  <div class="min-w-0">
+                    <p class="truncate font-semibold text-secondaryDark">
+                      {{ dataset.name }}
+                    </p>
+                    <p class="text-xs text-secondaryLight">
+                      {{
+                        t("collection_runner.dataset_summary", {
+                          rows: dataset.rows.length,
+                          columns: dataset.columns.length,
+                        })
+                      }}
+                    </p>
+                  </div>
+                  <HoppButtonSecondary
+                    :icon="IconTrash"
+                    :title="t('action.remove')"
+                    @click="clearDataset"
+                  />
+                </div>
+
+                <div class="mt-3 max-h-48 overflow-auto border border-divider">
+                  <table class="w-full text-xs">
+                    <thead class="sticky top-0 bg-primaryLight">
+                      <tr>
+                        <th class="p-2 text-left text-secondaryLight">#</th>
+                        <th
+                          v-for="column in dataset.columns"
+                          :key="column"
+                          class="p-2 text-left text-secondaryLight"
+                        >
+                          {{ column }}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(row, rowIndex) in datasetPreview"
+                        :key="rowIndex"
+                        class="border-t border-divider"
+                      >
+                        <td class="p-2 text-secondaryLight">
+                          {{ rowIndex + 1 }}
+                        </td>
+                        <td
+                          v-for="column in dataset.columns"
+                          :key="column"
+                          class="p-2 whitespace-nowrap text-secondary"
+                        >
+                          {{ formatDatasetValue(row[column], column) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div
+                  v-if="config.iterations > dataset.rows.length"
+                  class="mt-3"
+                >
+                  <label class="text-xs text-secondaryLight">
+                    {{ t("collection_runner.dataset_exhaustion") }}
+                  </label>
+                  <select
+                    v-model="config.datasetPolicy"
+                    class="input mt-2 w-full"
+                  >
+                    <option value="stop">
+                      {{ t("collection_runner.dataset_stop") }}
+                    </option>
+                    <option value="cycle">
+                      {{ t("collection_runner.dataset_cycle") }}
+                    </option>
+                    <option value="repeat-last">
+                      {{ t("collection_runner.dataset_repeat_last") }}
+                    </option>
+                  </select>
+                </div>
+              </div>
+              <div class="mt-4">
                 <!-- TODO: fix input component types. so that it accepts number -->
                 <HoppSmartInput
                   v-model="config.delay as any"
@@ -145,7 +260,7 @@
         <HoppButtonPrimary
           v-if="activeTab === 'gui'"
           :label="`${t('test.run')}`"
-          :disabled="config.delay < 0"
+          :disabled="!validConfig"
           :loading="loadingCollection"
           :icon="IconPlay"
           outline
@@ -178,12 +293,22 @@ import { HoppCollection } from "@hoppscotch/data"
 import { useService } from "dioc/vue"
 import { useToast } from "~/composables/toast"
 import { TestRunnerConfig } from "~/helpers/rest/document"
+import {
+  DATASET_LIMITS,
+  DatasetValue,
+  getRuntimeDataset,
+  parseDataset,
+  ParsedDataset,
+  registerRuntimeDataset,
+  removeRuntimeDataset,
+} from "~/helpers/runner/dataset"
 import { copyToClipboard } from "~/helpers/utils/clipboard"
 import { RESTTabService } from "~/services/tab/rest"
 import IconCheck from "~icons/lucide/check"
 import IconCopy from "~icons/lucide/copy"
 import IconHelpCircle from "~icons/lucide/help-circle"
 import IconPlay from "~icons/lucide/play"
+import IconTrash from "~icons/lucide/trash-2"
 import { CurrentEnv } from "./Env.vue"
 import { pipe } from "fp-ts/lib/function"
 import {
@@ -247,15 +372,82 @@ function setCurrentEnv(payload: CurrentEnv) {
 
 const config = ref<TestRunnerConfig>({
   iterations: 1,
+  datasetPolicy: "stop",
   delay: 500,
   stopOnError: false,
   persistResponses: true,
   keepVariableValues: true,
 })
 
+const dataset = ref<ParsedDataset | null>(null)
+const datasetInput = ref<HTMLInputElement>()
+const datasetErrors = ref<string[]>([])
+const datasetPreview = computed(() =>
+  dataset.value?.rows.slice(0, DATASET_LIMITS.previewRows)
+)
+const validIterations = computed(
+  () =>
+    Number.isSafeInteger(Number(config.value.iterations)) &&
+    Number(config.value.iterations) > 0 &&
+    Number(config.value.iterations) <= DATASET_LIMITS.maxRows
+)
+const validConfig = computed(
+  () =>
+    validIterations.value &&
+    config.value.delay >= 0 &&
+    !(
+      dataset.value &&
+      config.value.datasetPolicy === "stop" &&
+      config.value.iterations > dataset.value.rows.length
+    )
+)
+
+const clearDataset = () => {
+  removeRuntimeDataset(config.value.dataset?.id)
+  config.value.dataset = undefined
+  config.value.iterations = 1
+  dataset.value = null
+  datasetErrors.value = []
+  if (datasetInput.value) datasetInput.value.value = ""
+}
+
+const onDatasetChange = async (event: Event) => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  datasetErrors.value = []
+  const result = parseDataset(file.name, await file.text())
+  if (!result.success) {
+    datasetErrors.value = result.errors
+    return
+  }
+
+  removeRuntimeDataset(config.value.dataset?.id)
+  dataset.value = result.dataset
+  config.value.dataset = registerRuntimeDataset(result.dataset)
+  config.value.iterations = result.dataset.rows.length
+}
+
+const formatDatasetValue = (
+  value: DatasetValue | undefined,
+  column: string
+) => {
+  if (/(password|token|secret|api[_-]?key|authorization)/i.test(column)) {
+    return "******"
+  }
+
+  return value === undefined ? "" : value === null ? "null" : String(value)
+}
+
 onMounted(() => {
   if (props.prevConfig) {
     config.value = { ...config.value, ...props.prevConfig }
+    dataset.value = getRuntimeDataset(config.value.dataset?.id) ?? null
+    if (config.value.dataset && !dataset.value) {
+      config.value.dataset = undefined
+      config.value.iterations = 1
+    }
   }
 })
 

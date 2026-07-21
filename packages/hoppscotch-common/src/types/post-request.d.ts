@@ -502,6 +502,15 @@ declare namespace pw {
 }
 
 declare namespace hopp {
+  const iteration: Readonly<{
+    readonly index: number
+    readonly count: number
+    readonly data: Readonly<{
+      get(key: string): any
+      has(key: string): boolean
+      toObject(): Record<string, any>
+    }>
+  }>
   const env: Readonly<{
     get(key: string): string | null
     getRaw(key: string): string | null
@@ -606,8 +615,8 @@ declare namespace hopp {
     readonly eventName: "post-request"
     readonly requestName: string
     readonly requestId: string
-    readonly iteration: never
-    readonly iterationCount: never
+    readonly iteration: number
+    readonly iterationCount: number
   }>
 
   /**
@@ -672,7 +681,9 @@ declare namespace pm {
 
   const iterationData: Readonly<{
     get(key: string): any
+    has(key: string): boolean
     toObject(): Record<string, any>
+    toJSON(): Record<string, any>
   }>
 
   const request: Readonly<{
@@ -1180,8 +1191,8 @@ declare namespace pm {
     readonly eventName: "post-request"
     readonly requestName: string
     readonly requestId: string
-    readonly iteration: never
-    readonly iterationCount: never
+    readonly iteration: number
+    readonly iterationCount: number
   }>
 
   /**
@@ -1249,12 +1260,12 @@ declare namespace pm {
    * Iteration data is not supported in Hoppscotch as it requires Collection Runner
    */
   const iterationData: Readonly<{
-    get(key: string): never
+    get(key: string): any
     set(key: string, value: string): never
     unset(key: string): never
-    has(key: string): never
-    toObject(): never
-    toJSON(): never
+    has(key: string): boolean
+    toObject(): Record<string, any>
+    toJSON(): Record<string, any>
   }>
 
   /**

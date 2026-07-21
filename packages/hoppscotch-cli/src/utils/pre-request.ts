@@ -10,6 +10,7 @@ import {
   parseTemplateString,
   parseTemplateStringE,
 } from "@hoppscotch/data";
+import { IterationContext } from "@hoppscotch/js-sandbox";
 import { runPreRequestScript } from "@hoppscotch/js-sandbox/node";
 import { AwsV4Signer } from "aws4fetch";
 import * as A from "fp-ts/Array";
@@ -36,7 +37,10 @@ import { arrayFlatMap, arraySort, tupleToRecord } from "./functions/array";
 import { getEffectiveFinalMetaData, getResolvedVariables } from "./getters";
 import { stripComments } from "./jsonc";
 import { toFormData } from "./mutators";
-import { combineScriptsWithIIFE, filterValidScripts } from "@hoppscotch/js-sandbox/scripting";
+import {
+  combineScriptsWithIIFE,
+  filterValidScripts,
+} from "@hoppscotch/js-sandbox/scripting";
 
 /**
  * Runs pre-request-script runner over given request which extracts set ENVs and
@@ -54,7 +58,8 @@ export const preRequestScriptRunner = (
   envs: HoppEnvs,
   legacySandbox: boolean,
   collectionVariables?: HoppCollectionVariable[],
-  inheritedPreRequestScripts: string[] = []
+  inheritedPreRequestScripts: string[] = [],
+  iterationContext?: IterationContext
 ): TE.TaskEither<
   HoppCLIError,
   { effectiveRequest: EffectiveHoppRESTRequest } & { updatedEnvs: HoppEnvs }
@@ -80,6 +85,7 @@ export const preRequestScriptRunner = (
         request,
         cookies: null,
         hoppFetchHook,
+        iterationContext,
       })
     ),
     TE.map(({ updatedEnvs, updatedRequest }) => {

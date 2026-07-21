@@ -4,6 +4,7 @@ import {
   HoppRESTRequestResponse,
 } from "@hoppscotch/data"
 import { RESTOptionTabs } from "~/components/http/RequestOptions.vue"
+import { DatasetExhaustionPolicy, DatasetSummary } from "../runner/dataset"
 import { HoppInheritedProperty } from "../types/HoppInheritedProperties"
 import { HoppRESTResponse } from "../types/HoppRESTResponse"
 import { HoppTestResult } from "../types/HoppTestResult"
@@ -97,6 +98,8 @@ export type HoppCollectionSaveContext =
 
 export type TestRunnerConfig = {
   iterations: number
+  dataset?: DatasetSummary
+  datasetPolicy?: DatasetExhaustionPolicy
   delay: number
   stopOnError: boolean
   persistResponses: boolean
